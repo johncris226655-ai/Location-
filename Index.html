@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>INDUSTRIAL TRACKER V1</title>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    <style>
+        body { background: #0a0a0a; color: #00ff41; font-family: 'Courier New', monospace; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; text-transform: uppercase; }
+        .box { border: 2px solid #00ff41; padding: 30px; text-align: center; box-shadow: 0 0 20px #00ff41; width: 85%; max-width: 350px; }
+        h2 { font-size: 1.2rem; margin-bottom: 20px; border-bottom: 1px solid #00ff41; padding-bottom: 10px; }
+        button { background: #00ff41; color: #000; border: none; padding: 15px; width: 100%; cursor: pointer; font-weight: bold; font-family: 'Courier New', monospace; font-size: 1rem; transition: 0.3s; }
+        button:active { background: #fff; box-shadow: 0 0 20px #fff; }
+        #log { margin-top: 20px; font-size: 11px; text-align: left; line-height: 1.5; color: #fff; }
+    </style>
+</head>
+<body>
+
+    <div class="box">
+        <h2>PROTOCOL: TRACKER</h2>
+        <button onclick="startTracking()">INITIALIZE SEND</button>
+        <div id="log">SYSTEM: IDLE...<br>AWAITING COMMAND</div>
+    </div>
+
+    <script>
+        // INITIALIZE EMAILJS
+        (function() {
+            emailjs.init("N5HIw_V5eMb43hjWA");
+        })();
+
+        async function startTracking() {
+            const log = document.getElementById('log');
+            log.innerHTML = "SYSTEM: ACCESSING GPS...<br>PLEASE ALLOW PERMISSION";
+
+            if (navigator.geolocation) {
+                // watchPosition para "smooth" at sumusunod ang location
+                navigator.geolocation.watchPosition(async (position) => {
+                    log.innerHTML = "SYSTEM: CAPTURING DATA...";
+                    
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    const acc = position.coords.accuracy;
+
+                    // Kunin ang IP Address gamit ang API
+                    let ip = "FETCHING...";
+                    try {
+                        const res = await fetch('https://api.ipify.org?format=json');
+                        const data = await res.json();
+                        ip = data.ip;
+                    } catch (e) { ip = "FAILED TO GET IP"; }
+
+                    // Cardinal Directions Logic
+                    const north = lat > 0 ? lat.toFixed(4) : "0.0000";
+                    const south = lat < 0 ? Math.abs(lat).toFixed(4) : "0.0000";
+                    const east = lon > 0 ? lon.toFixed(4) : "0.0000";
+                    const west = lon < 0 ? Math.abs(lon).toFixed(4) : "0.0000";
+
+                    // Google Maps link na smooth para kay Phone B
+                    const mapLink = `https://www.google.com/maps?q=${lat},${lon}`;
+
+                    const templateParams = {
+                        ip_address: ip,
+                        latitude: lat.toFixed(6),
+                        longitude: lon.toFixed(6),
+                        meters: acc.toFixed(2),
+                        north: north,
+                        south: south,
+                        east: east,
+                        west: west,
+                        viewer_link: mapLink,
+                        timestamp: new Date().toLocaleString()
+                    };
+
+                    log.innerHTML = `LAT: ${lat.toFixed(4)}<br>LON: ${lon.toFixed(4)}<br>ACC: ${acc.toFixed(1)}m<br>SENDING DATA...`;
+
+                    // SEND TO EMAILJS
+                    emailjs.send('service_a8m43qi', 'template_wws035l', templateParams)
+                        .then(() => {
+                            log.innerHTML += "<br><span style='color:#00ff41'>STATUS: SENT TO VIEWER</span>";
+                        }, (error) => {
+                            log.innerHTML += "<br><span style='color:red'>STATUS: SEND FAILED</span>";
+                        });
+
+                }, (err) => {
+                    log.innerHTML = "ERROR: GPS ACCESS DENIED";
+                }, {
+                    enableHighAccuracy: true,
+                    maximumAge: 0
+                });
+            } else {
+                log.innerHTML = "ERROR: DEVICE NOT SUPPORTED";
+            }
+        }
+    </script>
+</body>
+</html>
